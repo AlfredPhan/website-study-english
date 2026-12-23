@@ -44,7 +44,8 @@ function merge(a, b) {
 let S = blank();
 try { S = merge(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+function save() { store(); if (typeof syncSoon === 'function') syncSoon(); }
 
 /* Chuyển tiến độ giữa các thiết bị: nén thành một mã ngắn, máy nhận sẽ gộp chứ không ghi đè */
 const pipe = async (bytes, tr) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(tr)).arrayBuffer());

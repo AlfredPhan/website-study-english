@@ -87,7 +87,7 @@ V.home = () => {
   const row = (done, name, text, hash, act) => `<li class="${done ? 'ok' : ''}"><i class="cell ${done ? 'full' : ''}">${done ? ICON.check : ''}</i><div><b>${name}</b><p>${text}</p></div><a class="btn ghost" href="#${hash}">${act}</a></li>`;
   $('#app').innerHTML = `<section class="oly hero"><div class="wrap two"><div class="lead"><h1><span>${hi}${S.name ? ',' : ''}</span> <span>${esc(S.name)}</span></h1><p>${status}</p>
       ${n ? `<a class="btn huge" href="#lesson-${n.u}-${n.k}">${fresh ? 'Bắt đầu bài đầu tiên' : 'Học bài tiếp theo'}</a><p class="sub">${esc(u.title)}: ${LESSON_KINDS[n.k].toLowerCase()}, khoảng 5 phút</p>` : `<a class="btn huge" href="#review">Ôn từ</a><p class="sub">Bạn đã học hết ${UNITS.length} chủ đề.</p>`}</div>
-      <div class="calbox"><p class="streak"><b>${st}</b> ngày liên tiếp</p>${calendar()}<p class="sub">${pts} / ${S.goal} điểm hôm nay. Còn ${restLeft()} ngày nghỉ phép, tự dùng khi bạn bận.</p></div></div></section>
+      <div class="calbox"><p class="streak"><b>${st}</b> ngày liên tiếp</p>${calendar()}<p class="sub">${pts} / ${S.goal} điểm hôm nay. Còn ${restLeft()} ngày nghỉ phép, tự dùng khi bạn bận.</p><p id="syncwarn" class="warn" ${badSync() ? '' : 'hidden'}>Đồng bộ đang bị lỗi. <a href="#progress">Xem cách sửa</a></p></div></div></section>
     <section class="wrap"><h2>Việc hôm nay</h2><ul class="todo">
       ${row(t.lesson, 'Học một bài mới', n ? `${esc(u.title)}, ${LESSON_KINDS[n.k].toLowerCase()}` : 'Đã học hết, chọn bài để học lại', n ? `lesson-${n.u}-${n.k}` : 'lessons', 'Học')}
       ${row(t.review && !due, 'Ôn từ sắp quên', due ? `${due} từ đến hạn, khoảng ${Math.max(1, Math.round(due / 6))} phút` : myWords().length ? 'Không còn từ nào đến hạn' : 'Học bài đầu tiên để có từ mà ôn', myWords().length ? 'review' : 'words', due ? 'Ôn' : 'Mở')}
@@ -138,8 +138,7 @@ V.progress = () => {
     <div class="two"><div><h2>Tuần này: ${a} điểm</h2><p class="sub">${b ? (a >= b ? `Hơn tuần trước ${a - b} điểm.` : `Tuần trước ${b} điểm, còn ${b - a} điểm để vượt.`) : 'Tuần sau sẽ có số để so sánh.'}</p>
       <div class="chart"><i class="goal" style="bottom:calc(28px + (100% - 52px) * ${S.goal / top})"><span>Mục tiêu ${S.goal}</span></i>${now.map((p, i) => `<div><small>${p || ''}</small><i style="height:calc((100% - 52px) * ${p / top})" class="${p >= S.goal ? 'full' : 'part'}"></i><span>${DOW[i]}</span></div>`).join('')}</div></div>
     <div><h2>Dấu mốc</h2><ul class="marks">${marks.map(([t, v, m]) => `<li class="${v >= m ? 'ok' : ''}"><i class="cell ${v >= m ? 'full' : ''}">${v >= m ? ICON.check : ''}</i>${t}<span>${v >= m ? 'Đạt rồi' : `${v} / ${m}`}</span></li>`).join('')}</ul></div></div></section>
-    <section class="yellow"><div class="wrap two"><div><h2>Học tiếp trên máy khác</h2><p>Tạo một đường link chứa tiến độ của bạn rồi mở nó trên điện thoại hay máy tính kia. Hai bên được gộp lại, không mất điểm nào. Đổi máy thì tạo link mới.</p><button class="btn" id="mk">Tạo link tiến độ</button><p id="mkmsg" aria-live="polite"></p></div>
-      <div><label for="paste">Hoặc dán link nhận được vào đây</label><textarea id="paste" rows="3" spellcheck="false"></textarea><button class="btn ghost" id="get">Gộp vào máy này</button><p id="getmsg" aria-live="polite"></p></div></div></section>
+    <section class="yellow"><div class="wrap" id="sync"></div></section>
     <section class="wrap sets"><h2>Cài đặt</h2><div class="two"><div><label for="s-name">Tên</label><input id="s-name" maxlength="24" value="${esc(S.name)}">
       <label for="s-level">Trình độ</label><select id="s-level">${Object.entries(LEVEL_NAME).map(([k, n]) => `<option value="${k}" ${k === S.level ? 'selected' : ''}>${n} (${k})</option>`).join('')}</select>
       <label for="s-goal">Mục tiêu mỗi ngày</label><select id="s-goal">${GOALS.map(([k, n, t]) => `<option value="${k}" ${k === S.goal ? 'selected' : ''}>${n}: ${k} điểm, ${t.toLowerCase()}</option>`).join('')}</select></div>
@@ -149,6 +148,39 @@ V.progress = () => {
       <button class="link" id="wipe">Xóa toàn bộ tiến độ</button></div></div></section>`;
   const set = (id, key, get) => $(id).onchange = e => { S[key] = get(e.target); S.setT = Date.now(); save(); };
   set('#s-name', 'name', x => x.value.trim()); set('#s-level', 'level', x => x.value); set('#s-goal', 'goal', x => +x.value); set('#s-rate', 'rate', x => +x.value); set('#s-sound', 'sound', x => x.checked);
+  syncPanel();
+  $('#wipe').onclick = async () => { if (await ask('Xóa toàn bộ tiến độ?', `Chuỗi ngày, sổ từ và kỷ lục ${G ? 'trên mọi máy đã kết nối' : 'trên máy này'} sẽ mất và không lấy lại được.`, 'Xóa hết', 'Giữ lại')) { S = {...blank(), epoch:S.epoch + 1}; save(); location.hash = 'home'; route(); } };
+};
+/* ---- Đồng bộ ---- */
+const SYNC_MSG = {
+  format:'Mã này không giống mã của GitHub. Mã đúng bắt đầu bằng ghp_ hoặc github_pat_.', token:'GitHub không nhận mã này. Có thể mã đã hết hạn hoặc bị xóa, hãy tạo mã mới.',
+  scope:'Mã này chưa có quyền gist. Hãy tạo lại và đánh dấu ô gist.', offline:'Không kết nối được GitHub. Tiến độ vẫn lưu trên máy, có mạng sẽ tự đồng bộ.', denied:'GitHub đang từ chối. Thử lại sau ít phút, nếu vẫn lỗi hãy tạo mã mới có quyền gist.', server:'GitHub đang gặp trục trặc, trang sẽ tự thử lại.', missing:'Không ghi được vào gist. Hãy tạo mã mới có quyền gist.'};
+const syncText = () => Sync.state === 'ok' ? `Đã đồng bộ lúc ${new Date(Sync.at).toLocaleTimeString('vi', {hour:'2-digit', minute:'2-digit'})}.` : ['busy', 'idle'].includes(Sync.state) ? 'Đang đồng bộ…' : SYNC_MSG[Sync.state] || '';
+function syncPanel() {
+  const box = $('#sync'); if (!box) return;
+  box.innerHTML = G ? `<div class="two"><div><h2>Đang đồng bộ các máy</h2><p>Tiến độ được lưu trong một gist riêng của tài khoản GitHub <b>${esc(G.user)}</b>. Bạn học ở máy nào, máy khác mở lên là có.</p><p id="syncmsg" aria-live="polite"><b>${syncText()}</b></p>
+      <div class="acts"><button class="btn" id="now">Đồng bộ ngay</button><button class="btn ghost" id="off">Ngắt máy này</button></div></div>
+      <div><h3>Thêm máy khác</h3><p>Hiện mã QR rồi quét bằng camera điện thoại. Mã này mở được các gist của bạn, đừng chụp gửi cho ai.</p><div class="acts"><button class="btn" id="qr">Hiện mã QR</button><button class="btn ghost" id="cp">Chép mã</button></div><div id="qrbox"></div><p id="cpmsg" aria-live="polite"></p></div></div>`
+    : `<div class="two"><div><h2>Đồng bộ các máy</h2><p>Kết nối tài khoản GitHub một lần, sau đó chuỗi ngày và sổ từ tự đi theo bạn sang máy khác. Dữ liệu nằm trong một gist riêng của chính bạn.</p>
+      <ol class="how"><li><a href="https://github.com/settings/tokens/new?scopes=gist&description=O%20Ly" target="_blank" rel="noopener">Mở trang tạo mã của GitHub</a>. Ô <b>gist</b> đã được đánh dấu sẵn.</li><li>Ở mục Expiration, chọn thời hạn bạn muốn, rồi bấm <b>Generate token</b> ở cuối trang.</li><li>Chép mã vừa hiện ra và dán vào đây.</li></ol></div>
+      <form id="cn"><label for="tok">Mã GitHub</label><input id="tok" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…"><button class="btn" id="cnb">Kết nối</button><p id="syncmsg" aria-live="polite"></p><p>Mã chỉ lưu trong trình duyệt này. Hãy dùng trên máy của riêng bạn.</p></form></div>
+      <details><summary>Không dùng GitHub? Chuyển bằng link</summary><div class="two"><div><p>Tạo một đường link chứa tiến độ rồi mở trên máy kia. Hai bên được gộp lại. Mỗi lần đổi máy cần tạo link mới.</p><button class="btn" id="mk">Tạo link tiến độ</button><p id="mkmsg" aria-live="polite"></p></div>
+      <div><label for="paste">Hoặc dán link nhận được vào đây</label><textarea id="paste" rows="3" spellcheck="false"></textarea><button class="btn ghost" id="get">Gộp vào máy này</button><p id="getmsg" aria-live="polite"></p></div></div></details>`;
+  if (G) {
+    $('#now').onclick = () => syncNow();
+    $('#off').onclick = async () => { if (await ask('Ngắt kết nối máy này?', 'Tiến độ vẫn còn trên máy và trong gist, chỉ là không tự đồng bộ nữa.', 'Ngắt kết nối', 'Giữ lại')) { disconnectGist(); syncPanel(); } };
+    $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(G.token); $('#cpmsg').textContent = 'Đã chép mã. Dán vào ô Mã GitHub trên máy kia.'; } catch { $('#cpmsg').textContent = 'Trình duyệt không cho chép. Hãy dùng mã QR.'; } };
+    $('#qr').onclick = async () => {
+      const q = $('#qrbox'); if (q.innerHTML) { q.innerHTML = ''; $('#qr').textContent = 'Hiện mã QR'; return; }
+      try {
+        if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/qrcode.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+        const c = qrcode(0, 'M'); c.addData(location.href.split('#')[0] + '#pair-' + G.token); c.make();
+        q.innerHTML = c.createSvgTag({cellSize:5, margin:20, scalable:true}); $('#qr').textContent = 'Ẩn mã QR';
+      } catch { $('#cpmsg').textContent = 'Không tạo được mã QR, hãy dùng nút Chép mã.'; }
+    };
+    return;
+  }
+  $('#cn').onsubmit = e => { e.preventDefault(); pair($('#tok').value); };
   $('#mk').onclick = async () => {
     const url = location.href.split('#')[0] + '#sync-' + await packState();
     if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({title:'Tiến độ Ô Ly', url}); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -156,8 +188,19 @@ V.progress = () => {
     catch { $('#mkmsg').innerHTML = `<label for="lnk">Chép đường link này</label><textarea id="lnk" rows="3" readonly>${esc(url)}</textarea>`; $('#lnk').select(); }
   };
   $('#get').onclick = () => receive($('#paste').value, () => $('#getmsg').textContent = 'Link này không đúng hoặc bị cắt mất một phần. Hãy chép lại cả link.');
-  $('#wipe').onclick = async () => { if (await ask('Xóa toàn bộ tiến độ?', 'Chuỗi ngày, sổ từ và kỷ lục trên máy này sẽ mất và không lấy lại được.', 'Xóa hết', 'Giữ lại')) { S = {...blank(), epoch:S.epoch + 1}; save(); location.hash = 'home'; route(); } };
-};
+}
+async function pair(token) {
+  const m = $('#syncmsg'), b = $('#cnb'); if (b) b.disabled = true; if (m) m.textContent = 'Đang kết nối…';
+  try { await connectGist(token); if (location.hash === '#progress') { route(); $('#sync')?.scrollIntoView({block:'center'}); } }
+  catch (e) { if (G) return syncPanel(); if ($('#cnb')) $('#cnb').disabled = false; if ($('#syncmsg')) $('#syncmsg').textContent = SYNC_MSG[e.code] || SYNC_MSG.server; }
+}
+function onSync() { const m = $('#syncmsg'); if (G && m) m.innerHTML = `<b>${syncText()}</b>`; const w = $('#syncwarn'); if (w) w.hidden = !badSync(); }
+const badSync = () => !!G && ['token', 'denied', 'missing', 'scope'].includes(Sync.state);
+/* Có dữ liệu mới từ máy khác: vẽ lại trang đang xem, trừ khi đang làm bài hoặc đang nhập */
+function onMerged() {
+  if (document.body.classList.contains('focus') || $('#dlg').open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  const y = scrollY; route(); window.scrollTo(0, y);
+}
 async function receive(text, bad) {
   let d; try { d = await unpackState(text); } catch { return bad(); }
   const n = Object.values(d.log).filter(Boolean).length;
@@ -170,6 +213,10 @@ function route() {
   const h = location.hash.slice(1) || 'home'; let m;
   stopAll(); settle();
   if (h.startsWith('sync-')) { history.replaceState(null, '', '#home'); page('home'); return void receive(h, () => ask('Không đọc được link', 'Link bị cắt mất một phần khi gửi. Hãy tạo và chép lại trên máy kia.', 'Đã hiểu', 'Đóng')); }
+  if (h.startsWith('pair-')) {      // quét QR từ máy đã kết nối; xóa mã khỏi thanh địa chỉ ngay
+    history.replaceState(null, '', '#progress'); page('progress');
+    return void ask('Kết nối máy này?', 'Tiến độ trên máy này sẽ được gộp và tự đồng bộ với các máy khác của bạn.', 'Kết nối', 'Bỏ qua').then(ok => ok && pair(h));
+  }
   if (!S.level && h !== 'progress') return page('start');
   if ((m = /^lesson-(\d+)-([0-3])$/.exec(h)) && UNITS[m[1]]) return lessonView(+m[1], +m[2]);
   if ((m = /^play-([a-z]+)$/.exec(h)) && GAMES[m[1]]) return gameIntro(m[1]);
@@ -196,4 +243,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && op
 addEventListener('storage', e => { if (e.key === KEY && e.newValue) { try { S = merge(S, JSON.parse(e.newValue)); } catch {} } });
 addEventListener('hashchange', route);
 route();
+syncNow();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

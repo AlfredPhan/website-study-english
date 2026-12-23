@@ -12,7 +12,7 @@ Trang web học tiếng Anh mỗi ngày cho người Việt: bài học 5 phút,
 - Chuỗi ngày học, ngày nghỉ phép, kỷ lục và dấu mốc
 - Cài được lên màn hình chính điện thoại và học được khi mất mạng
 
-Tiến độ lưu trong trình duyệt. Để học tiếp trên máy khác, vào **Tiến bộ → Tạo link tiến độ** rồi mở link trên máy kia.
+Tiến độ lưu trong trình duyệt. Vào **Tiến bộ → Đồng bộ các máy** để tự đồng bộ qua một gist riêng trong tài khoản GitHub của bạn. Cần một mã truy cập (token) chỉ có quyền `gist`; mã chỉ lưu trong trình duyệt, không nằm trong repo này. Không dùng GitHub thì chuyển tiến độ bằng link.
 
 ## Chạy trên máy
 
@@ -34,9 +34,10 @@ Mỗi chủ đề cần đúng 12 từ và 5 câu ngữ pháp (đáp án đúng 
 | --- | --- |
 | `js/data.js` | Từ vựng, ngữ pháp, cặp âm, từ cho ô chữ |
 | `js/store.js` | Lưu tiến độ, lịch ôn, chuỗi ngày, âm thanh |
+| `js/sync.js` | Đồng bộ qua GitHub Gist |
 | `js/lesson.js` | Bài học và ôn từ |
 | `js/games.js` | Các trò chơi |
 | `js/app.js` | Các trang và điều hướng |
 | `sw.js` | Chạy khi mất mạng |
 
-Phông chữ Lexend dùng theo giấy phép SIL Open Font License (`fonts/OFL.txt`).
+Mã QR dùng thư viện qrcode-generator của Kazuhiko Arase (MIT, `js/qrcode.js`). Phông chữ Lexend dùng theo giấy phép SIL Open Font License (`fonts/OFL.txt`).
